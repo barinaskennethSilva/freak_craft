@@ -1,10 +1,11 @@
 [app]
 title = Freak Craft
-package.name = freak_craft
+package.name = freakcraft
 package.domain = org.test
 icon.filename = %(source.dir)s/img/hero_down01.png
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,wav,txt
+source.include_patterns = img/*
 version = 0.1
 
 # Pure pygame app: no kivy needed (pyjnius is pulled in automatically)
