@@ -47,6 +47,17 @@ jobs:
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses
           "$SDKMANAGER" --sdk_root="$SDK" "build-tools;33.0.2" "platform-tools" "platforms;android-33"
 
+      - name: Patch pygame recipe (missing SIMD files)
+        run: |
+          python - <<'PY'
+          import re, pathlib
+          p = pathlib.Path(".buildozer/android/platform/python-for-android/pythonforandroid/recipes/pygame/__init__.py")
+          fix = 'setup_template = setup_template.replace("surface src_c/surface.c", "surface src_c/simd_blitters_sse2.c src_c/simd_blitters_avx2.c src_c/surface.c")'
+          text, n = re.subn(r'^( *)(setup_template = .*Setup\.Android\.SDL2\.in.*)$', lambda m: m[1] + m[2] + "\n" + m[1] + fix, p.read_text(), flags=re.M)
+          assert n == 1, "recipe line not found"
+          p.write_text(text)
+          PY
+
       - name: Build APK with Buildozer
         env:
           APP_ANDROID_SKIP_UPDATE: "1"
