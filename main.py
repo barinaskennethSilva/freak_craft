@@ -80,7 +80,7 @@ def tile_draw(cam_x,cam_y):
 #player        
 def scale(img,s):
   return pygame.transform.smoothscale(img,(int(img.get_width()*s),int(img.get_height()*s)))
-player_scale = 4.5
+player_scale = 0.3
 player_pos = pygame.Vector2(50, 150)
 player_speed = 220
 
@@ -100,6 +100,37 @@ facing = "right"
 anim_index = 0
 anim_timer = 0
 anim_speed = 0.15
+#targeting
+WHITE = (255,255,255)
+def draw_targeting_cursor(surface,p_pos,p_facing,c_x,c_y):
+  # offset 75 pixels in the direction the player is facing
+  offsets = {
+    "right":(75, 0),
+    "left":(-75, 0),
+    "up":(0, -75),
+    "down":(0, 75),
+  }
+  dx,dy = offsets[p_facing]
+  #convert worod cordinates to camera screen cordinates
+  x = int(p_pos.x - c_x + dx)
+  y = int(p_pos.y - c_y + dy)
+  color = (230,65,65)
+  #circle
+  pygame.draw.circle(surface,color,(x,y),7,1)
+  #crosshair lines
+  pygame.draw.line(surface,color,(x - 12,y),(x - 4, y), 1)
+  pygame.draw.line(surface,color,(x + 4,y),(x + 12, y), 1)
+  pygame.draw.line(surface,color,(x, y - 12),(x, y - 4),1)
+  pygame.draw.line(
+        surface, color,
+        (x, y + 4), (x, y + 12), 1
+    )
+
+    # Center dot
+  pygame.draw.rect(
+        surface, WHITE,
+        (x - 1, y - 1, 2, 2)
+    )
 #animal
 ram_scale = 2
 ram_right = [ scale(pygame.image.load(f"img/ram_right0{i}.png").convert_alpha(),ram_scale) for i in range(1, 3)]
@@ -158,6 +189,38 @@ knob_pos = joy_base.copy()
 def firing_joystick(f_w,f_h):
   return pygame.Vector2(f_w -150,f_h - 150)
 joy_firing = firing_joystick(real_width,real_height)  
+
+#draw firing button
+def draw_firing_button(surface,center_pos,radius):
+  bx,by = int(center_pos.x),int(center_pos.y)
+#outer button circle
+  pygame.draw.circle(surface,(180, 40, 40),(bx,by),radius)
+  pygame.draw.circle(surface,(255,255,255),(bx,by),radius,3)
+#bullet icon
+  b_width = int(radius * 0.35)
+  b_height = int(radius * 0.65)
+  tip_height = int(b_height * 0.35)
+  body_height = b_height - tip_height
+#bullet tip triangle
+  tip_top = (bx,by - b_height // 2)
+  tip_left = (bx - b_width // 2, by - b_height // 2 + tip_height)
+  tip_right = (bx + b_width // 2, by - b_height // 2 + tip_height)
+  pygame.draw.polygon(surface,(210,120,40),[tip_top,tip_left,tip_right])
+  #bullet body rectangle
+  body_rect = pygame.Rect(bx - b_width // 2,by - b_height // 2 + tip_height,b_width,body_height)
+  pygame.draw.rect(surface,(245,190,50),body_rect)
+#bullet settings
+bullets = []
+bullet_speed = 500
+shoot_cooldown = 0.0
+def fire_bullet(p_pos, p_facing):
+  dirs = {
+    "right":pygame.Vector2(1, 0),
+    "left":pygame.Vector2(-1,0),
+    "up":pygame.Vector2(0,-1),
+    "down":pygame.Vector2(0,1),
+  }
+  bullets.append({"pos":p_pos.copy(), "dir": dirs[p_facing]})
 def check_collision(pos,ignore_animal=None):
   #create a hitbox the players feet 
   hitbox = pygame.Rect(0,0,28,28)
@@ -192,7 +255,8 @@ run = True
 while run:
 # 1. Continuously check actual screen dimensions (fixes Android rotation bugs)
    dt = clock.tick(fps) / 1000
-
+   if shoot_cooldown > 0:
+     shoot_cooldown -= dt
    current_w,current_h = real_screen.get_size()
    if (current_w,current_h) != (real_width,real_height):
      real_width,real_height = current_w,current_h
@@ -213,6 +277,14 @@ while run:
      elif event.type == pygame.MOUSEBUTTONDOWN:
        if math.dist(event.pos,joy_base) <= joy_radius:
          joy_active = True
+       elif (math.dist(event.pos,joy_firing) <= knob_radius and shoot_cooldown <= 0):
+         fire_bullet(player_pos,facing)
+         shoot_cooldown = 0.25
+     elif event.type == pygame.FINGERDOWN:
+         touch_pos = (event.x * real_width, event.y * real_width)
+         if (math.dist(touch_pos,joy_firing) <= knob_radius and shoot_cooldown <= 0):
+           fire_bullet(player_pos,facing)
+           shoot_cooldown = 0.25
      elif event.type == pygame.MOUSEBUTTONUP:
        joy_active = False
        joy_vector.update(0,0)
@@ -259,12 +331,37 @@ while run:
 # Draw player shifted by camera offset_x 
    player_screen_pos = (player_pos.x - cam_x,player_pos.y - cam_y)
    screen.blit(current_sprite,current_sprite.get_rect(center=player_screen_pos))
+#draw bullets
+   for b in bullets[:]:
+     b["pos"] += b["dir"] * bullet_speed * dt
+     #check which map tile bullet is on
+     col = int(b["pos"].x // tile_size)
+     row = int(b["pos"].y // tile_size)
+     #remove bullet if hits the leaves the map or hits a tree (4 or 5)
+     if (row < 0 or row >= len(tile_map) or col < 0 or col >= len(tile_map[0]) or tile_map[row][col] in (4, 5)):
+       bullets.remove(b)
+       continue
+     #check if bullet hits a ram
+     hit_ram = False
+     for a in animals[:]:
+       if b["pos"].distance_to(a["pos"]) < 24:
+         animals.remove(a) #remove hit ram or subtract ram life
+         hit_ram = True
+         break
+     if hit_ram:
+       bullets.remove(b)
+       continue
+     #draw bullet shifted by camera offsets
+     boy_screen_pos = (int(b["pos"].x - cam_x), int(b["pos"].y - cam_y))
+     pygame.draw.circle(screen,(255,230,50),boy_screen_pos, 4)
 #girl character
    girl_screen_pos = (girl_pos.x - cam_x,girl_pos.y - cam_y)
    screen.blit(girl_right[int(extra_frame)],girl_screen_pos) 
 #boy character 
    boy_screen_pos = (boy_pos.x - cam_x,boy_pos.y - cam_y)
    screen.blit(boy_left[int(extra_frame)],boy_screen_pos)
+   #targeting cursor  
+   draw_targeting_cursor(screen,player_pos,facing,cam_x,cam_y)   
    real_screen.fill(black)
    scale_screen = pygame.transform.scale(screen,(new_width, new_height))
    real_screen.blit(scale_screen,(offset_x,offset_y))
@@ -321,11 +418,12 @@ while run:
           a["anim_index"] = 0
 
 
-       
+
    #joystick for hero movement
    pygame.draw.circle(real_screen,(60,60,60),joy_base,joy_radius)
    pygame.draw.circle(real_screen,(160,160,160),knob_pos,knob_radius)
    #button for firing
-   pygame.draw.circle(real_screen,(200,60,60),joy_firing,knob_radius)
+  # pygame.draw.circle(real_screen,(200,60,60),joy_firing,knob_radius)
+   draw_firing_button(real_screen,joy_firing,knob_radius)
    pygame.display.update()
 pygame.quit()
