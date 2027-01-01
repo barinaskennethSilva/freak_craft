@@ -1,7 +1,9 @@
 import random
 import pygame,math
 import sys
+import os
 
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 pygame.init()
 clock = pygame.time.Clock()
 real_screen = pygame.display.set_mode((0,0),pygame.FULLSCREEN)
@@ -153,7 +155,7 @@ extra_anim_speed = 0.12
 boy_pos = pygame.Vector2(1350,625)
 boy_left = [scale(pygame.image.load(f"img/boy_left0{i}.png").convert_alpha(),extra_scale) for i in range(1,5)]
 #display message
-my_font = pygame.font.SysFont("arial", 64, bold = True)
+my_font = pygame.font.Font(None, 64)
 my_text = my_font.render("Happy New year! Wala kanin Bosing!",True, (255,223,0))
 my_shadow = my_font.render("Happy New year! Wala kanin Bosing!",True,(0, 0, 0))
 # Spawn 4 sheep at open grass positions on your map
@@ -281,7 +283,7 @@ while run:
          fire_bullet(player_pos,facing)
          shoot_cooldown = 0.25
      elif event.type == pygame.FINGERDOWN:
-         touch_pos = (event.x * real_width, event.y * real_width)
+         touch_pos = (event.x * real_width, event.y * real_height)
          if (math.dist(touch_pos,joy_firing) <= knob_radius and shoot_cooldown <= 0):
            fire_bullet(player_pos,facing)
            shoot_cooldown = 0.25
@@ -397,7 +399,7 @@ while run:
        # Reset to standing frame (01) when stopped
       a["anim_index"] = 0
       # Use your existing check_collision so sheep don't walk through trees!
-      if not check_collision(a["pos"] + (a_move.x, 0)):
+      if not check_collision(a["pos"] + (a_move.x, 0),ignore_animal=a):
         a["pos"].x += a_move.x
       else:
         a["dir"].x *= -1  # Bounce off tree
