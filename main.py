@@ -1,39 +1,33 @@
-import random
-import pygame,math
-import sys
+import pygame
+import traceback
 
 pygame.init()
+screen = pygame.display.set_mode((0,0), pygame.FULLSCREEN)
 clock = pygame.time.Clock()
-real_screen = pygame.display.set_mode((0,0),pygame.FULLSCREEN)
+font = pygame.font.Font(None, 32)
 
-black = (0,0,0)
-fps = 60
-#resources.
-tile_size = 60
-tile_img = {
-  5: pygame.transform.scale(pygame.image.load("img/tree_02.png").convert_alpha(),(tile_size,tile_size)),
-  4: pygame.transform.scale(pygame.image.load("img/tree_01.png").convert_alpha(),(tile_size,tile_size)),
-  3: pygame.transform.scale(pygame.image.load("img/land_01.png").convert_alpha(),(tile_size,tile_size)),
-}
-tile_map = [
-  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],[3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],  [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],  [5,5,5,5,5,3,3,3,5,5,5,5,5,5,5,5,5,5,3,3,3,5,5,5],  [5,5,5,5,5,3,3,3,5,5,5,5,5,5,5,5,5,5,3,3,3,5,5,5],  [5,5,5,5,5,3,3,3,5,5,5,5,5,5,5,5,5,5,3,3,3,5,5,5],  [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],  [5,5,5,5,5,3,3,3,5,5,5,5,5,5,5,5,5,5,3,3,3,5,5,5],  [5,5,5,5,5,3,3,3,5,5,5,5,5,5,5,5,5,5,3,3,3,5,5,5],  [5,5,5,5,5,3,3,3,5,5,5,5,5,5,5,5,5,5,3,3,3,5,5,5],  [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],
-  ]
-  
-def draw_map():
-  for r, row in enumerate(tile_map):
-    for c, tile in enumerate(row):
-      if tile in tile_img:
-        real_screen.blit(tile_img[tile], (c * tile_size, r * tile_size))
+image = None
+error = ""
+try:
+  image = pygame.image.load("img/tree_01.png").convert_alpha()
+  image = pygame.transform.scale(image, screen.get_size())
+except Exception:
+  error = traceback.format_exc()
+
 run = True
 while run:
-  dt = clock.tick(fps) / 1000
-
+  clock.tick(30)
   for event in pygame.event.get():
     if event.type == pygame.QUIT:
       run = False
 
-  real_screen.fill(black)
-  draw_map()
+  screen.fill((200, 0, 0))  # red means the image did not load
+  if image:
+    screen.blit(image, (0, 0))
+  else:
+    lines = [l[i:i+45] for l in error.splitlines() for i in range(0, len(l), 45)]
+    for n, line in enumerate(lines[-20:]):
+      screen.blit(font.render(line, True, (255,255,255)), (10, 60 + n*30))
   pygame.display.update()
 
 pygame.quit()
