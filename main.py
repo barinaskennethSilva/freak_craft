@@ -1,6 +1,6 @@
 import sys, traceback
 import pygame
-
+import game
 def show_error(kind, value, tb):
   msg = "".join(traceback.format_exception(kind, value, tb))
   print(msg)
